@@ -1,0 +1,17 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "LicenseRef-PolyForm-Shield-1.0.0"
+
+[[mods]]
+modId = "washdown_devtest"
+version = "1.0.0"
+displayName = "Propwash: Washdown Selbsttest"
+authors = "lardtom"
+description = '''Entwicklungshilfe: Selbsttest, Rauchtest und Server-Rauchtest für Propwash: Washdown.'''
+
+[[dependencies.washdown_devtest]]
+modId = "washdown"
+type = "required"
+versionRange = "[0,)"
+ordering = "AFTER"
+side = "BOTH"

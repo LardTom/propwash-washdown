@@ -1,0 +1,26 @@
+{
+    "schemaVersion": 1,
+    "id": "washdown_devtest",
+    "version": "1.0.0",
+    "name": "Propwash: Washdown Selbsttest",
+    "description": "Entwicklungshilfe: Selbsttest, Rauchtest und Server-Rauchtest für Propwash: Washdown.",
+    "authors": [
+        "lardtom"
+    ],
+    "license": "LicenseRef-PolyForm-Shield-1.0.0",
+    "environment": "*",
+    "entrypoints": {
+        "main": [
+            "de.lardtom.washdown.fabric.dev.WashdownDevFabric"
+        ],
+        "client": [
+            "de.lardtom.washdown.fabric.dev.WashdownDevFabricClient"
+        ]
+    },
+    "depends": {
+        "fabricloader": "*",
+        "fabric-api": "*",
+        "minecraft": "*",
+        "washdown": "*"
+    }
+}

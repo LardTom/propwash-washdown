@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "washdown:block/pump"
+    },
+    "facing=east": {
+      "model": "washdown:block/pump",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "washdown:block/pump",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "washdown:block/pump",
+      "y": 270
+    }
+  }
+}
