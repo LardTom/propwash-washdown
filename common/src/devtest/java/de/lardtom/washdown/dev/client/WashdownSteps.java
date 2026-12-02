@@ -109,6 +109,20 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import com.mojang.blaze3d.platform.NativeImage;
+import de.lardtom.washdown.platform.ClientServices;
+import de.lardtom.washdown.sim.water.LanceAngle;
+import de.lardtom.washdown.water.client.JetStream;
+import net.minecraft.util.ARGB;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
+import java.io.InputStream;
+import de.lardtom.propwash.input.addon.client.AddonSwitchClient;
+import de.lardtom.washdown.water.WaterSwitches;
+import de.lardtom.washdown.water.client.WaterClient;
 
 public final class WashdownSteps {
     private static final int DRONE_DZ = 8;
@@ -175,6 +189,8 @@ public final class WashdownSteps {
         steps.add(new Step("7 Sprühen: NORMAL, HOCH, Schaum", 20 * 60, WashdownSteps::spray, WashdownSteps::sprayCleanup));
         steps.add(new Step("8 Auftrag: OSD COVER, Stopp, Bericht", 20 * 20, WashdownSteps::jobEnd, WashdownSteps::jobCleanup));
         steps.add(new Step("8b Anzeige beim Draufschauen: Moos, Schaum, Tempo 0", 20 * 60, WashdownSteps::lookPilot, WashdownSteps::speedReset));
+        steps.add(new Step("8c Lanze im FPV bei allen Winkeln, Strahl von außen aus 10 und 40 m", 20 * 120, WashdownSteps::lanceView,
+                WashdownSteps::lanceViewCleanup));
         steps.add(new Step("9 Lanze bewegen", 20 * 30, WashdownSteps::lance, WashdownSteps::lanceCleanup));
         steps.add(new Step("9b OSD: Wasserzeile verschoben, Hervorheben im FPV", 20 * 30, WashdownSteps::osdMoved, WashdownSteps::osdCleanup));
         steps.add(new Step("10 Landen und Entschärfen", 20 * 90, WashdownSteps::land, WashdownSteps::release));
@@ -1559,6 +1575,297 @@ public final class WashdownSteps {
                     DirtHighlight.clear();
                 })
                 .server("Brille ab", server -> player(server).setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY))
+                .await("zurück auf Sicht", 100, () -> DroneControl.view() == CameraView.EYES);
+    }
+
+    private static final int[] VIEW_PRESETS = {1, 0, 2, 3};
+    private static final double[][] TIP_PX = new double[LanceAngle.PRESETS.length][];
+    private static final List<double[]> JET_PX = new ArrayList<>();
+    private static int viewFov = 70;
+    private static long jetFrames;
+
+    private static String lanceName(double angle) {
+        return angle > 0.0 ? "plus" + (int) angle : angle < 0.0 ? "minus" + (int) -angle : "null";
+    }
+
+    private static void preset(int index) {
+        WashDrone drone = DroneControl.linked();
+        if (drone != null) {
+            ClientServices.PLATFORM.sendToServer(new DroneMenuC2S(drone.getId(), DroneMenuC2S.ANGLE, index));
+        }
+    }
+
+    private static boolean lanceAt(double angle) {
+        WashDrone drone = DroneControl.linked();
+        return drone != null && Math.abs(drone.water().lance() - angle) < 0.5;
+    }
+
+    private static boolean sprayingAny() {
+        WashDrone drone = DroneControl.linked();
+        return drone != null && drone.water().valve().spraying();
+    }
+
+    private static Vec3 nozzle() {
+        WashDrone drone = DroneControl.linked();
+        if (drone == null) {
+            return Vec3.ZERO;
+        }
+        Vector3d n = drone.water().nozzleWorld(new Vector3d());
+        return new Vec3(n.x, n.y, n.z);
+    }
+
+    private static double @Nullable [] screen(Vec3 world) {
+        Minecraft mc = Minecraft.getInstance();
+        Camera camera = mc.gameRenderer.mainCamera();
+        Vec3 rel = world.subtract(camera.position());
+        Vector4f v = camera.getViewRotationProjectionMatrix(new Matrix4f()).transform(new Vector4f((float) rel.x, (float) rel.y, (float) rel.z, 1.0F));
+        if (v.w <= 1.0e-4F) {
+            return null;
+        }
+        int w = mc.gameRenderer.mainRenderTarget().width;
+        int h = mc.gameRenderer.mainRenderTarget().height;
+        return new double[]{(v.x / v.w + 1.0) * 0.5 * w, (1.0 - v.y / v.w) * 0.5 * h};
+    }
+
+    private static NativeImage image(String name) throws IOException {
+        try (InputStream in = Files.newInputStream(Shots.dir().resolve(name + ".png"))) {
+            return NativeImage.read(in);
+        }
+    }
+
+    private static double windowDiff(NativeImage a, NativeImage b, double cx, double cy, int r) {
+        int w = Math.min(a.getWidth(), b.getWidth());
+        int h = Math.min(a.getHeight(), b.getHeight());
+        long sum = 0L;
+        int n = 0;
+        for (int y = (int) Math.round(cy) - r; y <= (int) Math.round(cy) + r; y++) {
+            for (int x = (int) Math.round(cx) - r; x <= (int) Math.round(cx) + r; x++) {
+                if (x < 0 || y < 0 || x >= w || y >= h) {
+                    continue;
+                }
+                int pa = a.getPixel(x, y);
+                int pb = b.getPixel(x, y);
+                sum += Math.abs(ARGB.red(pa) - ARGB.red(pb)) + Math.abs(ARGB.green(pa) - ARGB.green(pb)) + Math.abs(ARGB.blue(pa) - ARGB.blue(pb));
+                n += 3;
+            }
+        }
+        return n == 0 ? 0.0 : (double) sum / n;
+    }
+
+    private static double cornerDiff(NativeImage a, NativeImage b, int r) {
+        int w = a.getWidth();
+        int h = a.getHeight();
+        double sum = 0.0;
+        for (double[] c : new double[][]{{0.08, 0.08}, {0.92, 0.08}, {0.08, 0.92}, {0.92, 0.92}}) {
+            sum += windowDiff(a, b, c[0] * w, c[1] * h, r);
+        }
+        return sum / 4.0;
+    }
+
+    private static Flow lanceView() {
+        Flow flow = new Flow()
+                .run("Sprühen aus, Lanze 0°", () -> {
+                    switchesOff();
+                    preset(0);
+                })
+                .then("Lanzenachse in der Mitte (sonst überstimmt sie die Voreinstellung)", ticks -> {
+                    double axis = AddonSwitchClient.localAxis(WaterSwitches.LANCE, 0.0);
+                    return Math.abs(axis) <= WaterClient.AXIS_DEADBAND ? Result.pass() : Result.fail("Achse " + axis);
+                })
+                .server("Brille aufsetzen", server -> player(server).setItemSlot(EquipmentSlot.HEAD, DevRemote.goggles()))
+                .await("FPV mit Brille", 100, () -> DroneControl.view() == CameraView.FPV)
+                .run("Bild frei, Sichtfeld 70", () -> {
+                    hideGui(true);
+                    viewFov = Minecraft.getInstance().options.fov().get();
+                    Minecraft.getInstance().options.fov().set(70);
+                });
+        for (int index : VIEW_PRESETS) {
+            double angle = LanceAngle.PRESETS[index];
+            String name = lanceName(angle);
+            flow = flow
+                    .run("Lanze " + name, () -> preset(index))
+                    .await("Lanze steht auf " + name, 160, () -> lanceAt(angle))
+                    .sleep(10)
+                    .run("Spitze projizieren " + name, () -> TIP_PX[index] = screen(nozzle()))
+                    .then("Foto FPV Lanze " + name, ticks -> Shots.shot(ticks, "washdown_fpv_lanze_" + name));
+        }
+        flow = flow
+                .then("Lanzenspitze im Bild und sichtbar bewegt", ticks -> lanceInView())
+                .run("Lanze 0°", () -> preset(0))
+                .await("Lanze steht auf 0°", 160, () -> lanceAt(0.0))
+                .run("Sprühen an", () -> {
+                    jetFrames = JetStream.frames();
+                    click(WaterKeys.SPRAY);
+                })
+                .await("NORMAL sprüht", 60, () -> sprays(SprayStage.NORMAL, false))
+                .sleep(20)
+                .then("Strahl im FPV gezeichnet", ticks -> JetStream.frames() > jetFrames ? Result.pass((JetStream.frames() - jetFrames) + " Bilder")
+                        : Result.fail("kein Strahl gezeichnet"))
+                .then("Foto FPV Strahl", ticks -> Shots.shot(ticks, "washdown_fpv_strahl"))
+                .run("Sprühen aus", () -> click(WaterKeys.SPRAY))
+                .await("Sprühen aus", 60, () -> !sprayingAny())
+                .server("Brille ab", server -> player(server).setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY))
+                .await("zurück auf Sicht", 100, () -> DroneControl.view() == CameraView.EYES);
+        flow = jetFrom(flow, 10.0);
+        return jetFrom(flow, 40.0);
+    }
+
+    private static Result lanceInView() {
+        Minecraft mc = Minecraft.getInstance();
+        int w = mc.gameRenderer.mainRenderTarget().width;
+        int h = mc.gameRenderer.mainRenderTarget().height;
+        StringBuilder info = new StringBuilder();
+        for (int index : VIEW_PRESETS) {
+            double[] tip = TIP_PX[index];
+            String name = lanceName(LanceAngle.PRESETS[index]);
+            if (tip == null || tip[0] < 0.03 * w || tip[0] > 0.97 * w || tip[1] < 0.03 * h || tip[1] > 0.97 * h) {
+                return Result.fail("Lanzenspitze " + name + " außerhalb des Bildes: " + (tip == null ? "hinter der Kamera"
+                        : String.format(Locale.ROOT, "%.0f/%.0f von %dx%d", tip[0], tip[1], w, h)));
+            }
+            info.append(String.format(Locale.ROOT, "%s %.0f/%.0f ", name, tip[0], tip[1]));
+        }
+        for (int i = 1; i < VIEW_PRESETS.length; i++) {
+            if (TIP_PX[VIEW_PRESETS[i]][1] <= TIP_PX[VIEW_PRESETS[i - 1]][1] + 20.0) {
+                return Result.fail("Spitze wandert nicht nach unten: " + info);
+            }
+        }
+        if (!Shots.enabled()) {
+            return Result.pass(info + "(ohne Fotos kein Pixelvergleich)");
+        }
+        try {
+            NativeImage[] images = new NativeImage[LanceAngle.PRESETS.length];
+            try {
+                for (int index : VIEW_PRESETS) {
+                    images[index] = image("washdown_fpv_lanze_" + lanceName(LanceAngle.PRESETS[index]));
+                }
+                for (int index : VIEW_PRESETS) {
+                    int other = index == 3 ? 1 : 3;
+                    double[] tip = TIP_PX[index];
+                    double d = windowDiff(images[index], images[other], tip[0], tip[1], 10);
+                    double control = cornerDiff(images[index], images[other], 10);
+                    info.append(String.format(Locale.ROOT, "| %s Diff %.1f Rand %.1f ", lanceName(LanceAngle.PRESETS[index]), d, control));
+                    if (d < 20.0 || d < 3.0 * control + 4.0) {
+                        return Result.fail("Lanze an der Spitze nicht zu sehen: " + info);
+                    }
+                }
+            } finally {
+                for (NativeImage image : images) {
+                    if (image != null) {
+                        image.close();
+                    }
+                }
+            }
+        } catch (IOException e) {
+            return Result.fail("Fotos lesen: " + e.getMessage());
+        }
+        return Result.pass(info.toString());
+    }
+
+    private static Flow jetFrom(Flow flow, double distance) {
+        String tag = (int) distance + "m";
+        return flow
+                .server("Blick von der Seite aus " + tag, server -> sideView(server, distance))
+                .sleep(40)
+                .then("Foto Strahl " + tag + " aus", ticks -> Shots.shot(ticks, "washdown_strahl_" + tag + "_aus"))
+                .run("Sprühen an", () -> {
+                    jetFrames = JetStream.frames();
+                    click(WaterKeys.SPRAY);
+                })
+                .await("NORMAL sprüht", 60, () -> sprays(SprayStage.NORMAL, false))
+                .sleep(20)
+                .run("Strahl projizieren " + tag, WashdownSteps::projectJet)
+                .then("Foto Strahl " + tag + " an", ticks -> Shots.shot(ticks, "washdown_strahl_" + tag + "_an"))
+                .run("Sprühen aus", () -> click(WaterKeys.SPRAY))
+                .await("Sprühen aus", 60, () -> !sprayingAny())
+                .then("Strahl aus " + tag + " sichtbar", ticks -> jetVisible(tag));
+    }
+
+    private static void sideView(MinecraftServer server, double distance) {
+        WashDrone drone = serverDrone(server);
+        ServerPlayer player = player(server);
+        if (drone == null) {
+            return;
+        }
+        Direction ahead = wallFace.getOpposite();
+        Vector3d n = drone.water().nozzleWorld(new Vector3d());
+        Vec3 nozzle = new Vec3(n.x, n.y, n.z);
+        Vec3 aim = nozzle.add(Vec3.atLowerCornerOf(ahead.getUnitVec3i()).scale(0.6));
+        Vec3 feet = null;
+        for (Direction side : new Direction[]{ahead.getClockWise(), ahead.getCounterClockWise()}) {
+            Vec3 at = nozzle.add(Vec3.atLowerCornerOf(side.getUnitVec3i()).scale(distance)).add(Vec3.atLowerCornerOf(ahead.getUnitVec3i()).scale(-2.0));
+            at = new Vec3(at.x, groundTop, at.z);
+            BlockPos pos = BlockPos.containing(at);
+            if (player.level().getBlockState(pos).isAir() && player.level().getBlockState(pos.above()).isAir()) {
+                feet = at;
+                break;
+            }
+        }
+        if (feet == null) {
+            throw new IllegalStateException("kein freier Platz " + distance + " m neben der Drohne");
+        }
+        Vec3 d = aim.subtract(feet.add(0.0, player.getEyeHeight(), 0.0));
+        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+        float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z)));
+        player.teleportTo(player.level(), feet.x, feet.y, feet.z, Set.<Relative>of(), yaw, pitch, true);
+    }
+
+    private static void projectJet() {
+        JET_PX.clear();
+        WashDrone drone = DroneControl.linked();
+        Minecraft mc = Minecraft.getInstance();
+        if (drone == null || mc.level == null) {
+            return;
+        }
+        Vec3 from = nozzle();
+        Vector3d dir = drone.water().jetDirection(drone.orientation(), new Vector3d());
+        Vec3 to = from.add(dir.x * JetStream.MAX_REACH, dir.y * JetStream.MAX_REACH, dir.z * JetStream.MAX_REACH);
+        BlockHitResult hit = mc.level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+        double length = hit.getType() == HitResult.Type.BLOCK ? hit.getLocation().distanceTo(from) : JetStream.MAX_REACH;
+        for (int i = 1; i <= 6; i++) {
+            double s = length * (0.1 * i);
+            double[] px = screen(from.add(dir.x * s, dir.y * s, dir.z * s));
+            if (px != null) {
+                JET_PX.add(px);
+            }
+        }
+    }
+
+    private static Result jetVisible(String tag) {
+        if (JetStream.frames() <= jetFrames) {
+            return Result.fail("kein Strahl gezeichnet");
+        }
+        if (JET_PX.isEmpty()) {
+            return Result.fail("Strahl nicht vor der Kamera");
+        }
+        if (!Shots.enabled()) {
+            return Result.pass("Strahl gezeichnet (ohne Fotos kein Pixelvergleich)");
+        }
+        try (NativeImage off = image("washdown_strahl_" + tag + "_aus"); NativeImage on = image("washdown_strahl_" + tag + "_an")) {
+            double sum = 0.0;
+            for (double[] px : JET_PX) {
+                sum += windowDiff(on, off, px[0], px[1], 3);
+            }
+            double d = sum / JET_PX.size();
+            double control = cornerDiff(on, off, 3);
+            String info = String.format(Locale.ROOT, "Diff entlang des Strahls %.1f, Rand %.1f, %d Punkte", d, control, JET_PX.size());
+            return d >= 10.0 && d >= 3.0 * control + 3.0 ? Result.pass(info) : Result.fail("Strahl kaum zu sehen: " + info);
+        } catch (IOException e) {
+            return Result.fail("Fotos lesen: " + e.getMessage());
+        }
+    }
+
+    private static Flow lanceViewCleanup() {
+        return new Flow()
+                .run("Sprühen aus, Bild und Sichtfeld zurück", () -> {
+                    switchesOff();
+                    hideGui(false);
+                    Minecraft.getInstance().options.fov().set(viewFov);
+                    preset(0);
+                })
+                .server("Brille ab, zurück zur Drohne", server -> {
+                    ServerPlayer player = player(server);
+                    player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+                })
                 .await("zurück auf Sicht", 100, () -> DroneControl.view() == CameraView.EYES);
     }
 

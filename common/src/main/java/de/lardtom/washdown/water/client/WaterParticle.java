@@ -1,5 +1,6 @@
 package de.lardtom.washdown.water.client;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
@@ -10,6 +11,7 @@ import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.Vec3;
 
 public final class WaterParticle extends SingleQuadParticle {
     public enum Kind {
@@ -17,6 +19,10 @@ public final class WaterParticle extends SingleQuadParticle {
         SPLASH,
         DRIP
     }
+
+    static final double SCALE_FROM = 8.0;
+    static final double SCALE_PER_BLOCK = 16.0;
+    static final double MAX_SCALE = 3.0;
 
     private final SpriteSet sprites;
     private final Kind kind;
@@ -86,7 +92,13 @@ public final class WaterParticle extends SingleQuadParticle {
     @Override
     public float getQuadSize(float partialTick) {
         float t = Math.min(1.0F, (this.age + partialTick) / this.lifetime);
-        return this.quadSize * (1.0F + (this.grow - 1.0F) * t);
+        return this.quadSize * (1.0F + (this.grow - 1.0F) * t) * distanceScale(Minecraft.getInstance().gameRenderer.mainCamera().position(), this.x, this.y,
+                this.z);
+    }
+
+    static float distanceScale(Vec3 camera, double x, double y, double z) {
+        double d = Math.sqrt(camera.distanceToSqr(x, y, z));
+        return (float) Math.clamp(1.0 + (d - SCALE_FROM) / SCALE_PER_BLOCK, 1.0, MAX_SCALE);
     }
 
     @Override

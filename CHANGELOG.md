@@ -2,6 +2,20 @@
 
 What changed in **Propwash: Washdown**.
 
+## [0.1.1]
+
+### Changed
+- **FPV camera behind the lance.** The FPV camera of the WD-4 now sits on the spray box behind the lance pivot, tilted
+  14° down. In the goggles you see the lance, and it moves with the angle you set, from +20° to −40°.
+- **Visible water jet.** The jet is drawn as a stream from the nozzle to the wall, as a flat fan with the fan nozzles
+  and as a white stream with foam. You can follow it in FPV and when you fly by line of sight, also from far away.
+- Spray and splash drops stay visible beyond 32 blocks and grow a little with distance (not with particles set to
+  Minimal).
+
+### Fixed
+- In FPV the lance was hidden, so the water seemed to come out of nowhere.
+- Flying by line of sight, the water was hard to see or not visible at all.
+
 ## [0.1.0] - First release
 
 ### New

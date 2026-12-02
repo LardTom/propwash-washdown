@@ -6,7 +6,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "wdkit"))
 sys.path.insert(0, str(HERE))
 
-MODULES = ("drone", "equipment", "dirt")
+MODULES = ("drone", "equipment", "dirt", "jet")
 
 
 def main(names):

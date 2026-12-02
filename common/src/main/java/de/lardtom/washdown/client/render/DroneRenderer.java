@@ -10,6 +10,7 @@ import de.lardtom.washdown.sim.RotorSpec;
 import de.lardtom.washdown.sim.water.HoseChain;
 import de.lardtom.washdown.water.DroneWater;
 import de.lardtom.washdown.water.client.HoseGeometry;
+import de.lardtom.washdown.water.client.JetStream;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -70,6 +71,9 @@ public class DroneRenderer extends EntityRenderer<WashDrone, DroneRenderState> {
     @Override
     protected AABB getBoundingBoxForCulling(WashDrone entity, float partialTicks) {
         AABB box = super.getBoundingBoxForCulling(entity, partialTicks).inflate(1.0);
+        if (JetStream.spraying(entity)) {
+            box = box.inflate(JetStream.MAX_REACH);
+        }
         DroneWater water = entity.water();
         if (!water.attached()) {
             return box;
@@ -124,6 +128,7 @@ public class DroneRenderer extends EntityRenderer<WashDrone, DroneRenderState> {
         state.comHeight = (float) entity.comHeight();
         state.ownFpv = DroneControl.view() == CameraView.FPV && DroneControl.linked() == entity;
         this.extractHose(entity, state, partialTick);
+        JetStream.extract(entity, state.jet, partialTick, state.x, state.y, state.z);
         this.items.updateForTopItem(state.body, this.stack(DroneModels.BODY), ItemDisplayContext.NONE, entity.level(), null, entity.getId());
         this.items.updateForTopItem(state.lance, this.stack(DroneModels.LANCE), ItemDisplayContext.NONE, entity.level(), null, entity.getId());
         FramePoint pivot = entity.sim().spec().lancePivot();
@@ -147,8 +152,14 @@ public class DroneRenderer extends EntityRenderer<WashDrone, DroneRenderState> {
 
     @Override
     public void submit(DroneRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
-        if (!state.ownFpv) {
-            this.submitBody(state, poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
+        this.submitBody(state, poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor, state.ownFpv);
+        if (state.jet.active) {
+            JetStream.Shape jet = state.jet.copy();
+            double cx = camera.pos.x - state.x;
+            double cy = camera.pos.y - state.y;
+            double cz = camera.pos.z - state.z;
+            int light = state.lightCoords;
+            collector.submitCustomGeometry(poseStack, JetStream.TYPE, (pose, buffer) -> JetStream.emit(jet, pose, buffer, cx, cy, cz, light));
         }
         if (state.hoseNodes > 1) {
             int n = state.hoseNodes;
@@ -161,16 +172,19 @@ public class DroneRenderer extends EntityRenderer<WashDrone, DroneRenderState> {
         super.submit(state, poseStack, collector, camera);
     }
 
-    private void submitBody(DroneRenderState state, PoseStack poseStack, SubmitNodeCollector collector, int light, int overlay, int outline) {
+    private void submitBody(DroneRenderState state, PoseStack poseStack, SubmitNodeCollector collector, int light, int overlay, int outline,
+                            boolean lanceOnly) {
         poseStack.pushPose();
         poseStack.translate(0.0F, state.comHeight, 0.0F);
         poseStack.rotate(state.orientation);
         poseStack.translate(0.0F, -state.comHeight, 0.0F);
-        poseStack.pushPose();
-        poseStack.scale(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE);
-        poseStack.translate(0.0F, 0.5F, 0.0F);
-        state.body.submit(poseStack, collector, light, overlay, outline);
-        poseStack.popPose();
+        if (!lanceOnly) {
+            poseStack.pushPose();
+            poseStack.scale(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE);
+            poseStack.translate(0.0F, 0.5F, 0.0F);
+            state.body.submit(poseStack, collector, light, overlay, outline);
+            poseStack.popPose();
+        }
         poseStack.pushPose();
         poseStack.translate(0.0F, state.lancePivotY, state.lancePivotZ);
         poseStack.rotate(this.spin.rotationX(state.lanceAngle));
@@ -178,7 +192,7 @@ public class DroneRenderer extends EntityRenderer<WashDrone, DroneRenderState> {
         poseStack.translate(0.0F, 0.5F, 0.0F);
         state.lance.submit(poseStack, collector, light, overlay, outline);
         poseStack.popPose();
-        for (int i = 0; i < state.rotorCount; i++) {
+        for (int i = 0; i < (lanceOnly ? 0 : state.rotorCount); i++) {
             poseStack.pushPose();
             poseStack.translate(state.rotorX[i], state.rotorY[i], state.rotorZ[i]);
             poseStack.rotate(this.spin.rotationY(state.rotorAngle[i]));

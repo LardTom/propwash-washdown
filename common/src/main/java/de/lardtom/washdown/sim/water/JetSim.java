@@ -34,7 +34,7 @@ public final class JetSim {
     }
 
     public interface Visitor {
-        void packet(double x, double y, double z, double vx, double vy, double vz, boolean broken, boolean foam, double waterKg);
+        void packet(double x, double y, double z, double vx, double vy, double vz, boolean broken, boolean foam, double waterKg, double travel);
     }
 
     private final double[] px = new double[MAX_PACKETS];
@@ -286,7 +286,8 @@ public final class JetSim {
     public void visit(Visitor visitor) {
         for (int i = 0; i < this.count; i++) {
             if (this.wait[i] <= 0.0) {
-                visitor.packet(this.px[i], this.py[i], this.pz[i], this.vx[i], this.vy[i], this.vz[i], this.broken[i], this.foam[i], this.mass[i]);
+                visitor.packet(this.px[i], this.py[i], this.pz[i], this.vx[i], this.vy[i], this.vz[i], this.broken[i], this.foam[i], this.mass[i],
+                        this.travel[i]);
             }
         }
     }

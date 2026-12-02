@@ -161,9 +161,9 @@ def build_hull(m):
         m.box(s * rx1, 418.75, -62.5, s * (rx1 + 6.25), 443.75, 62.5, "wd4_sensor", name=n,
               skip=("west" if s > 0 else "east",), decals={"east" if s > 0 else "west": front})
     m.box(-18.75, 450, hz, 18.75, 462.5, hz + 6.25, "lamp_amber", name="status_lamp", skip=("north",))
-    fx, fy, fz = P["fpv"]
-    m.box(-31.25, 343.75, -hz - 12.5, 31.25, hy0, -hz + 37.5, "hull_dark", name="fpv_housing")
-    m.box(-18.75, fy - 9.375, fz - 3.125, 18.75, fy + 9.375, -hz - 12.5, "lens", name="fpv_lens", skip=("south",))
+    nx, ny, nz = P["nav_cam"]
+    m.box(-31.25, 343.75, -hz - 12.5, 31.25, hy0, -hz + 37.5, "hull_dark", name="nav_housing")
+    m.box(-18.75, ny - 9.375, nz - 3.125, 18.75, ny + 9.375, -hz - 12.5, "lens", name="nav_lens", skip=("south",))
 
 
 def build_top(m):
@@ -223,6 +223,9 @@ def build_kit(m):
     px, py, pz = P["pivot"]
     m.box(-43.75, 115.625, pz - 31.25, 43.75, by0, pz + 31.25, "hull_dark", name="lance_mount", skip=("up",))
     m.octa_x(0, py, pz, 112.5, 43.75, "amber", name="tilt_axle")
+    fx, fy, fz = P["fpv"]
+    m.box(bx, fy - 25.0, fz + 6.25, fx + 25.0, fy + 25.0, fz + 56.25, "hull_dark", name="fpv_housing")
+    m.box(fx - 12.5, fy - 12.5, fz - 6.25, fx + 12.5, fy + 12.5, fz + 6.25, "lens", name="fpv_lens", skip=("south",))
     hx, hy, hz = P["hose_port"]
     m.octa_y(0, 0, 143.75, by0, 31.25, "steel_dark", name="hose_stem", skip=("up",))
     hole = wd.pixels("wd4_port_hole", ((0.5, 0.5, "#0b0c0e"),))

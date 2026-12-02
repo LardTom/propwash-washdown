@@ -5,7 +5,7 @@ import de.lardtom.washdown.sim.CopterSpec;
 import java.util.function.Supplier;
 
 public enum DroneType {
-    WD4("wd4", CopterSpec::wd4, 1.2F, 0.6F, new FpvMount(0.0, 0.36, -0.175, 5.0F), 60.0);
+    WD4("wd4", CopterSpec::wd4, 1.2F, 0.6F, new FpvMount(0.10, 0.27, 0.10, 14.0F), 60.0);
 
     private final String id;
     private final Supplier<CopterSpec> spec;

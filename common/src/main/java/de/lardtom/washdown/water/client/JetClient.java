@@ -18,6 +18,8 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ColorParticleOption;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -41,6 +43,7 @@ public final class JetClient {
     public static final double RANGE = 96.0;
     public static final double DRIP_CHANCE = 0.25;
     public static final double CELLS = 4.0;
+    public static final double NEAR = 32.0;
 
     private static final Map<Integer, Jet> JETS = new HashMap<>();
     private static final RandomSource RANDOM = RandomSource.create();
@@ -156,12 +159,15 @@ public final class JetClient {
             boolean foam = water.foam();
             JetSim.World world = (x0, y0, z0, x1, y1, z1) -> trace(level, x0, y0, z0, x1, y1, z1);
             this.sim.step(WashDrone.TICK, world, air, impact -> this.impact(level, impact, pilot));
-            this.sim.visit((x, y, z, vx, vy, vz, broken, foamed, kg) -> {
+            Vec3 camera = Minecraft.getInstance().gameRenderer.mainCamera().position();
+            this.sim.visit((x, y, z, vx, vy, vz, broken, foamed, kg, travel) -> {
                 double k = broken ? 0.012 : 0.004;
-                level.addParticle(WaterRegistry.spray(), x, y, z, vx * k, vy * k, vz * k);
-                if (!broken) {
-                    double back = 0.5 * WashDrone.TICK;
-                    level.addParticle(WaterRegistry.spray(), x - vx * back * 0.5, y - vy * back * 0.5, z - vz * back * 0.5, vx * k, vy * k, vz * k);
+                spawn(level, camera, WaterRegistry.spray(), x, y, z, vx * k, vy * k, vz * k);
+                double speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+                double behind = Math.min(0.25 * WashDrone.TICK * speed, 0.8 * travel);
+                if (!broken && speed > 1.0e-6 && behind > 0.02) {
+                    double f = behind / speed;
+                    spawn(level, camera, WaterRegistry.spray(), x - vx * f, y - vy * f, z - vz * f, vx * k, vy * k, vz * k);
                 }
             });
             if (pilot && !this.hits.isEmpty()) {
@@ -181,9 +187,10 @@ public final class JetClient {
             double nz = face.getStepZ();
             double strength = Mth.clamp(impact.impactBar() / 60.0, 0.15, 1.0);
             int splashes = 1 + (RANDOM.nextFloat() < strength ? 1 : 0);
+            Vec3 camera = Minecraft.getInstance().gameRenderer.mainCamera().position();
             for (int i = 0; i < splashes; i++) {
                 double s = 0.06 + 0.12 * strength;
-                level.addParticle(WaterRegistry.splash(), impact.x() + nx * 0.03, impact.y() + ny * 0.03, impact.z() + nz * 0.03,
+                spawn(level, camera, WaterRegistry.splash(), impact.x() + nx * 0.03, impact.y() + ny * 0.03, impact.z() + nz * 0.03,
                         nx * s + (RANDOM.nextDouble() - 0.5) * 0.12, ny * s + RANDOM.nextDouble() * 0.06, nz * s + (RANDOM.nextDouble() - 0.5) * 0.12);
             }
             if (Math.abs(ny) < 0.3 && RANDOM.nextDouble() < DRIP_CHANCE) {
@@ -212,6 +219,18 @@ public final class JetClient {
                 sentHits += list.size();
                 sentPackets++;
             }
+        }
+    }
+
+    static boolean far(Vec3 camera, double x, double y, double z) {
+        return camera.distanceToSqr(x, y, z) > NEAR * NEAR;
+    }
+
+    private static void spawn(ClientLevel level, Vec3 camera, ParticleOptions options, double x, double y, double z, double vx, double vy, double vz) {
+        if (!far(camera, x, y, z)) {
+            level.addParticle(options, x, y, z, vx, vy, vz);
+        } else if (Minecraft.getInstance().options.particles().get() != ParticleStatus.MINIMAL) {
+            level.addParticle(options, true, false, x, y, z, vx, vy, vz);
         }
     }
 

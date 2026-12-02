@@ -353,8 +353,11 @@ def check_wd4():
         if not els or not test(corners_mm(els[0])):
             err(f"§10: Hindernissensor {name} fehlt oder liegt nicht außen")
     cam = named(body, "fpv_lens")
-    if not cam or corners_mm(cam[0])[:, 2].min() > cz0:
-        err("§10: FPV-Kamera nicht vorn")
+    if not cam or corners_mm(cam[0])[:, 2].min() < p["pivot"][2] or corners_mm(cam[0])[:, 0].min() < p["box_x"] - 0.5:
+        err("§10: FPV-Kamera nicht neben der Box hinter dem Lanzengelenk")
+    nav = named(body, "nav_lens")
+    if not nav or corners_mm(nav[0])[:, 2].min() > cz0:
+        err("§10: Navigationskamera nicht vorn")
     hx, hy, hz = p["hose_port"]
     port = named(body, "hose_coupling")
     near(span(port, 1)[0], hy, 2.0, "Schlauchanschluss y (unten an der Box)")

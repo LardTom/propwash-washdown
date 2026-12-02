@@ -1,5 +1,6 @@
 package de.lardtom.washdown.client.render;
 
+import de.lardtom.washdown.water.client.JetStream;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import org.joml.Quaternionf;
@@ -12,6 +13,7 @@ public class DroneRenderState extends EntityRenderState {
     public final ItemStackRenderState body = new ItemStackRenderState();
     public final ItemStackRenderState lance = new ItemStackRenderState();
     public final ItemStackRenderState[] rotors = new ItemStackRenderState[MAX_ROTORS];
+    public final JetStream.Shape jet = new JetStream.Shape();
     public final float[] rotorX = new float[MAX_ROTORS];
     public final float[] rotorY = new float[MAX_ROTORS];
     public final float[] rotorZ = new float[MAX_ROTORS];
