@@ -2,13 +2,10 @@ package de.lardtom.washdown.water.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import de.lardtom.washdown.Washdown;
 import de.lardtom.washdown.drone.WashDrone;
 import de.lardtom.washdown.sim.FramePoint;
 import de.lardtom.washdown.sim.water.Nozzle;
 import de.lardtom.washdown.water.DroneWater;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
@@ -21,7 +18,6 @@ import org.joml.Quaterniond;
 import org.joml.Vector3d;
 
 public final class JetStream {
-    public static final RenderType TYPE = RenderTypes.entityTranslucent(Washdown.id("textures/entity/jet.png"));
     public static final double MAX_REACH = 6.0;
     public static final double FULL_BAR = 70.0;
     public static final double MIN_ANGLE = 0.004;

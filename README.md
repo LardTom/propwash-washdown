@@ -1,6 +1,6 @@
 <p align="center"><img src=".github/listing/banner.png" alt="Propwash: Washdown"></p>
 
-Version **0.1.2** · Author: lardtom · License: see [License](#license).
+Version **0.1.3** · Author: lardtom · License: see [License](#license).
 
 **Clean a facade with a drone before you do it for real.** Washdown is a creative add-on for Propwash FPV that turns
 Minecraft into a training ground for pilots of cleaning drones: a Matrice-class quad with a spray lance, a pump on the
@@ -69,7 +69,7 @@ Play Propwash with others on our public server **`mc.propwashfpv.com`**. Since P
 <p align="center"><img src=".github/listing/header-compatibility.png" alt="Compatibility"></p>
 
 - Minecraft 26.3 · Fabric (Loader 0.19.5+, Fabric API) or NeoForge 26.3 · Java 25
-- [Propwash FPV](https://modrinth.com/mod/propwash-fpv) **0.6.0** exactly. Washdown 0.1.2 uses a part of Propwash that is not public API yet, so it does not load with 0.6.1.
+- [Propwash FPV](https://modrinth.com/mod/propwash-fpv) **0.6.0** exactly. Washdown 0.1.3 uses a part of Propwash that is not public API yet, so it does not load with 0.6.1.
 - Creative only: no recipes and no loot.
 - English and German
 

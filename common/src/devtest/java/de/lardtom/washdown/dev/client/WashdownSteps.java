@@ -82,6 +82,8 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
@@ -110,8 +112,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import de.lardtom.washdown.platform.ClientServices;
 import de.lardtom.washdown.sim.water.LanceAngle;
+import de.lardtom.washdown.water.client.JetRenderType;
 import de.lardtom.washdown.water.client.JetStream;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.level.ClipContext;
@@ -1116,9 +1120,9 @@ public final class WashdownSteps {
                         screen.saveAndClose();
                     }
                 })
+                .await("Client hat −3", 100, () -> WashdownRules.cleaningSpeedLevel(Minecraft.getInstance().level) == -3)
                 .serverCheck("Server hat −3", server -> WashdownRules.cleaningSpeedLevel(server.overworld()) == -3 ? null
                         : "Server hat " + WashdownRules.cleaningSpeedLevel(server.overworld()))
-                .await("Client hat −3", 100, () -> WashdownRules.cleaningSpeedLevel(Minecraft.getInstance().level) == -3)
                 .then("Einwirkzeit bei −3", ticks -> {
                     CleaningSpeed speed = WashdownRules.cleaningSpeed(Minecraft.getInstance().level);
                     return speed.dwellTicks() == 128 * 60 * 20 ? Result.pass("Faktor " + speed.factor() + ", Einwirkzeit " + FaceReadout.clock(speed.dwellTicks()))
@@ -1583,6 +1587,7 @@ public final class WashdownSteps {
     private static final List<double[]> JET_PX = new ArrayList<>();
     private static int viewFov = 70;
     private static long jetFrames;
+    private static long jetAfterTerrain;
 
     private static String lanceName(double angle) {
         return angle > 0.0 ? "plus" + (int) angle : angle < 0.0 ? "minus" + (int) -angle : "null";
@@ -1695,12 +1700,14 @@ public final class WashdownSteps {
                 .await("Lanze steht auf 0°", 160, () -> lanceAt(0.0))
                 .run("Sprühen an", () -> {
                     jetFrames = JetStream.frames();
+                    jetAfterTerrain = JetRenderType.afterTerrain();
                     click(WaterKeys.SPRAY);
                 })
                 .await("NORMAL sprüht", 60, () -> sprays(SprayStage.NORMAL, false))
                 .sleep(20)
                 .then("Strahl im FPV gezeichnet", ticks -> JetStream.frames() > jetFrames ? Result.pass((JetStream.frames() - jetFrames) + " Bilder")
                         : Result.fail("kein Strahl gezeichnet"))
+                .then("Strahl schreibt keine Tiefe und kommt nach dem durchscheinenden Terrain", ticks -> jetDrawnLate())
                 .then("Foto FPV Strahl", ticks -> Shots.shot(ticks, "washdown_fpv_strahl"))
                 .run("Sprühen aus", () -> click(WaterKeys.SPRAY))
                 .await("Sprühen aus", 60, () -> !sprayingAny())
@@ -1708,6 +1715,22 @@ public final class WashdownSteps {
                 .await("zurück auf Sicht", 100, () -> DroneControl.view() == CameraView.EYES);
         flow = jetFrom(flow, 10.0);
         return jetFrom(flow, 40.0);
+    }
+
+    private static Result jetDrawnLate() {
+        RenderType type = JetRenderType.type();
+        DepthStencilState depth = type.pipeline().getDepthStencilState();
+        if (depth == null || depth.writeDepth()) {
+            return Result.fail("Strahl schreibt Tiefe, Dreck und Partikel dahinter fallen weg");
+        }
+        long late = JetRenderType.afterTerrain() - jetAfterTerrain;
+        if (late <= 0) {
+            return Result.fail("Strahl nicht in der Phase nach dem durchscheinenden Terrain");
+        }
+        if (JetRenderType.drawsAfterTerrain(RenderTypes.entityTranslucent(Washdown.id("textures/entity/jet.png")))) {
+            return Result.fail("Umleitung greift auch für Vanilla-Typen");
+        }
+        return Result.pass(late + " Strahlen nach dem Terrain");
     }
 
     private static Result lanceInView() {

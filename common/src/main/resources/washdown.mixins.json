@@ -11,7 +11,8 @@
     "input.KeyboardInputMixin",
     "render.GameRendererMixin",
     "render.HudMixin",
-    "render.RenderTypeAccessor"
+    "render.RenderTypeAccessor",
+    "render.SubmitNodeCollectionMixin"
   ],
   "server": [],
   "injectors": {

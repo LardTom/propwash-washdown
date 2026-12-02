@@ -2,6 +2,12 @@
 
 What changed in **Propwash: Washdown**.
 
+## [0.1.3]
+
+### Fixed
+- **Dirt and particles behind the jet.** While spraying, dirt, drops and other see-through things behind the water jet
+  were not drawn, so a clean stripe showed through the stream. The jet now draws after them and no longer hides them.
+
 ## [0.1.2]
 
 ### Changed

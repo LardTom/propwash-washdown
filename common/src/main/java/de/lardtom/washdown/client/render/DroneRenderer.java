@@ -10,6 +10,7 @@ import de.lardtom.washdown.sim.RotorSpec;
 import de.lardtom.washdown.sim.water.HoseChain;
 import de.lardtom.washdown.water.DroneWater;
 import de.lardtom.washdown.water.client.HoseGeometry;
+import de.lardtom.washdown.water.client.JetRenderType;
 import de.lardtom.washdown.water.client.JetStream;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -159,7 +160,7 @@ public class DroneRenderer extends EntityRenderer<WashDrone, DroneRenderState> {
             double cy = camera.pos.y - state.y;
             double cz = camera.pos.z - state.z;
             int light = state.lightCoords;
-            collector.submitCustomGeometry(poseStack, JetStream.TYPE, (pose, buffer) -> JetStream.emit(jet, pose, buffer, cx, cy, cz, light));
+            collector.submitCustomGeometry(poseStack, JetRenderType.type(), (pose, buffer) -> JetStream.emit(jet, pose, buffer, cx, cy, cz, light));
         }
         if (state.hoseNodes > 1) {
             int n = state.hoseNodes;
