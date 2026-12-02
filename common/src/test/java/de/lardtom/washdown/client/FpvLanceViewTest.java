@@ -15,11 +15,15 @@ class FpvLanceViewTest {
 
     private static double[] screen(double fovDegrees, double angle) {
         CopterSpec spec = CopterSpec.wd4();
-        DroneType.FpvMount mount = DroneType.WD4.fpv();
         FramePoint tip = spec.nozzleAt(angle);
-        double x = tip.x() - mount.x();
-        double y = tip.y() + spec.comHeight() - mount.y();
-        double z = tip.z() - mount.z();
+        return project(fovDegrees, tip.x(), tip.y() + spec.comHeight(), tip.z());
+    }
+
+    private static double[] project(double fovDegrees, double px, double py, double pz) {
+        DroneType.FpvMount mount = DroneType.WD4.fpv();
+        double x = px - mount.x();
+        double y = py - mount.y();
+        double z = pz - mount.z();
         double t = Math.toRadians(mount.tilt());
         double forward = -z * Math.cos(t) - y * Math.sin(t);
         double up = y * Math.cos(t) - z * Math.sin(t);
@@ -35,6 +39,29 @@ class FpvLanceViewTest {
                 String at = String.format(Locale.ROOT, "FOV %.0f, Lanze %.0f°: %.2f/%.2f", fov, angle, p[0], p[1]);
                 assertTrue(p[2] > 0.3, "Spitze nicht vor der Kamera, " + at);
                 assertTrue(Math.abs(p[0]) < 0.9 && Math.abs(p[1]) < 0.9, "Spitze nicht im Bild, " + at);
+            }
+        }
+    }
+
+    @Test
+    void lanceComesFromTheMiddle() {
+        for (double angle = LanceAngle.MAX_DOWN; angle <= LanceAngle.MAX_UP; angle += 5.0) {
+            double[] p = screen(78.0, angle);
+            assertTrue(Math.abs(p[0]) < 0.02, "Spitze nicht mittig bei " + angle + "°: x " + p[0]);
+        }
+    }
+
+    @Test
+    void hingeNeverInView() {
+        CopterSpec spec = CopterSpec.wd4();
+        FramePoint pivot = spec.lancePivot();
+        for (double dx : new double[]{-0.06, 0.06}) {
+            for (double dy : new double[]{-0.04, 0.04}) {
+                for (double dz : new double[]{-0.05, 0.05}) {
+                    double[] p = project(110.0, pivot.x() + dx, pivot.y() + spec.comHeight() + dy, pivot.z() + dz);
+                    boolean hidden = p[2] <= 0.05 || Math.abs(p[0]) > 1.0 || Math.abs(p[1]) > 1.0;
+                    assertTrue(hidden, String.format(Locale.ROOT, "Gelenk bei FOV 110 im Bild: %.2f/%.2f", p[0], p[1]));
+                }
             }
         }
     }

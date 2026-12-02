@@ -1,6 +1,6 @@
 <p align="center"><img src=".github/listing/banner.png" alt="Propwash: Washdown"></p>
 
-Version **0.1.1** · Author: lardtom · License: see [License](#license).
+Version **0.1.2** · Author: lardtom · License: see [License](#license).
 
 **Clean a facade with a drone before you do it for real.** Washdown is a creative add-on for Propwash FPV that turns
 Minecraft into a training ground for pilots of cleaning drones: a Matrice-class quad with a spray lance, a pump on the
@@ -22,7 +22,7 @@ Play Propwash with others on our public server **`mc.propwashfpv.com`**. Since P
 - **A real cleaning quad.** 0.895 m diagonal, four 21″ props, 8.3 kg with the spray kit, a spray box below and a 0.8 m lance in front that tilts by servo from +20° to −40°.
 - **Flight modes like the real thing.** P holds position and height with GPS and fights recoil and hose pull up to its tilt limit. A holds height only and drifts. Tall walls can shadow the GPS, and then the drone falls back to A.
 - **Obstacle sensing on four sides** brakes at the brake distance. Wind with gusts, ground effect and the pull of the facade are simulated. There is no return to home: the failsafe holds position and lands slowly.
-- **Fly it like any Propwash drone.** Bind a Propwash remote, fly with your radio or the keyboard, in FPV with Propwash goggles or by line of sight. The FPV camera sits on the spray box behind the lance, so in the goggles you see the lance and every angle you set.
+- **Fly it like any Propwash drone.** Bind a Propwash remote, fly with your radio or the keyboard, in FPV with Propwash goggles or by line of sight. The FPV camera sits on the front of the spray box right above the lance, so in the goggles the lance comes from the middle and shows every angle you set.
 
 <p align="center"><img src=".github/listing/header-water.png" alt="Water and recoil"></p>
 
@@ -69,7 +69,7 @@ Play Propwash with others on our public server **`mc.propwashfpv.com`**. Since P
 <p align="center"><img src=".github/listing/header-compatibility.png" alt="Compatibility"></p>
 
 - Minecraft 26.3 · Fabric (Loader 0.19.5+, Fabric API) or NeoForge 26.3 · Java 25
-- [Propwash FPV](https://modrinth.com/mod/propwash-fpv) **0.6.0** exactly. Washdown 0.1.1 uses a part of Propwash that is not public API yet, so it does not load with 0.6.1.
+- [Propwash FPV](https://modrinth.com/mod/propwash-fpv) **0.6.0** exactly. Washdown 0.1.2 uses a part of Propwash that is not public API yet, so it does not load with 0.6.1.
 - Creative only: no recipes and no loot.
 - English and German
 

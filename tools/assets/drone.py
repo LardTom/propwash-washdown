@@ -224,7 +224,8 @@ def build_kit(m):
     m.box(-43.75, 115.625, pz - 31.25, 43.75, by0, pz + 31.25, "hull_dark", name="lance_mount", skip=("up",))
     m.octa_x(0, py, pz, 112.5, 43.75, "amber", name="tilt_axle")
     fx, fy, fz = P["fpv"]
-    m.box(bx, fy - 25.0, fz + 6.25, fx + 25.0, fy + 25.0, fz + 56.25, "hull_dark", name="fpv_housing")
+    bz0 = P["box_z"][0]
+    m.box(fx - 25.0, fy - 25.0, fz + 6.25, fx + 25.0, fy + 25.0, bz0, "hull_dark", name="fpv_housing", skip=("south",))
     m.box(fx - 12.5, fy - 12.5, fz - 6.25, fx + 12.5, fy + 12.5, fz + 6.25, "lens", name="fpv_lens", skip=("south",))
     hx, hy, hz = P["hose_port"]
     m.octa_y(0, 0, 143.75, by0, 31.25, "steel_dark", name="hose_stem", skip=("up",))

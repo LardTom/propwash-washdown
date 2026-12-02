@@ -2,6 +2,13 @@
 
 What changed in **Propwash: Washdown**.
 
+## [0.1.2]
+
+### Changed
+- **FPV camera centered above the lance.** The camera now sits in the middle of the spray box front, right above and
+  ahead of the lance pivot, tilted 18° down. The lance comes from the bottom middle of the picture and the pivot stays
+  out of view.
+
 ## [0.1.1]
 
 ### Changed
